@@ -2,9 +2,18 @@
 <html lang="he" dir="rtl" translate="no">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="google" content="notranslate" />
-  <title>Voucher Wallet - ארנק שוברים</title>
+  <title>ארנק שוברים</title>
+
+  <!-- הגדרות לאפליקציית iOS (הוספה למסך הבית בספארי) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ארנק שוברים" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%2310b981'/%3E%3Ctext x='90' y='118' font-size='88' text-anchor='middle'%3E🎟️%3C/text%3E%3C/svg%3E" />
+
   <style>
     :root {
       --bg: #0f172a;
@@ -14,11 +23,13 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --danger: #ef4444;
+      --blue: #3b82f6;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
-      padding: 20px;
+      padding: 20px 16px 40px;
+      padding-top: max(20px, env(safe-area-inset-top));
       background: var(--bg);
       color: var(--text);
       display: flex;
@@ -28,16 +39,17 @@
     header {
       background: linear-gradient(135deg, #10b981, #047857);
       padding: 20px;
-      border-radius: 16px;
-      margin-bottom: 20px;
+      border-radius: 18px;
+      margin-bottom: 18px;
       text-align: center;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.25);
     }
     header h1 { margin: 0 0 6px; font-size: 1.5rem; }
-    .saved-amount { font-size: 2rem; font-weight: bold; }
+    .saved-amount { font-size: 2.1rem; font-weight: bold; }
     .card {
       background: var(--card);
       padding: 16px;
-      border-radius: 14px;
+      border-radius: 16px;
       margin-bottom: 14px;
     }
     form { display: grid; gap: 10px; }
@@ -47,15 +59,16 @@
       margin-bottom: -6px;
       margin-right: 4px;
     }
-    input, button {
+    input, textarea, button {
       width: 100%;
       padding: 12px;
       border-radius: 10px;
       border: none;
       font-size: 1rem;
     }
-    input { background: #334155; color: var(--text); }
-    input::placeholder { color: var(--muted); }
+    input, textarea { background: #334155; color: var(--text); }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+    textarea { resize: vertical; min-height: 70px; font-size: 0.9rem; }
     input[type="date"] {
       direction: ltr;
       text-align: right;
@@ -68,6 +81,34 @@
       margin-top: 4px;
     }
     button.primary:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: var(--blue);
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.9rem;
+      padding: 10px;
+    }
+    button.paste-btn {
+      background: #475569;
+      color: #fff;
+      font-size: 0.85rem;
+      padding: 8px;
+      cursor: pointer;
+    }
+    .sms-box {
+      border: 1px dashed #475569;
+      padding: 12px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      display: grid;
+      gap: 8px;
+    }
+    .sms-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
     .voucher {
       display: flex;
       justify-content: space-between;
@@ -90,14 +131,15 @@
     .badge-expired { background: var(--danger); color: #fff; }
     .voucher-info h3 { margin: 0 0 4px; font-size: 1.1rem; }
     .voucher-meta { font-size: 0.85rem; color: var(--muted); }
-    .voucher-amount { font-size: 1.2rem; font-weight: bold; color: var(--accent); }
-    .actions { display: flex; flex-direction: column; gap: 6px; min-width: 90px; }
+    .voucher-amount { font-size: 1.2rem; font-weight: bold; color: var(--accent); margin-top: 2px; }
+    .actions { display: flex; flex-direction: column; gap: 6px; min-width: 105px; }
     .btn-small {
       padding: 6px 10px;
       font-size: 0.8rem;
       border-radius: 8px;
       cursor: pointer;
     }
+    .btn-cal { background: #0ea5e9; color: #fff; font-weight: bold; }
     .btn-use { background: #334155; color: #fff; }
     .btn-del { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
   </style>
@@ -112,6 +154,15 @@
 
     <div class="card">
       <h3 style="margin-top:0">הוסף שובר חדש</h3>
+
+      <div class="sms-box">
+        <textarea id="smsText" placeholder="הדבק כאן הודעת SMS או מייל של שובר..."></textarea>
+        <div class="sms-actions">
+          <button type="button" class="paste-btn" onclick="pasteFromClipboard()">📋 הדבק טקסט מ-SMS</button>
+          <button type="button" class="secondary" onclick="parseSms()">✨ חלץ פרטים</button>
+        </div>
+      </div>
+
       <form id="voucherForm">
         <input type="text" id="storeName" placeholder="שם החנות / הרשת" required />
         <input type="number" id="amount" placeholder="סכום בש״ח" required />
@@ -131,6 +182,90 @@
     function save() {
       localStorage.setItem('vouchers', JSON.stringify(vouchers));
       render();
+    }
+
+    async function pasteFromClipboard() {
+      try {
+        const text = await navigator.clipboard.readText();
+        document.getElementById('smsText').value = text;
+        parseSms();
+      } catch (err) {
+        alert('לא הצלחנו לקרוא מהלוח אוטומטית — פשוט לחץ ארוך בתוך התיבה למעלה ועשה "הדבק" ואז לחץ "חלץ פרטים".');
+      }
+    }
+
+    function parseSms() {
+      const text = document.getElementById('smsText').value;
+      if (!text.trim()) return;
+
+      // חילוץ סכום בש"ח
+      const amountMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:ש"ח|ש״ח|שח|₪)/i) || text.match(/₪\s*(\d+(?:\.\d+)?)/);
+      if (amountMatch) {
+        document.getElementById('amount').value = amountMatch[1];
+      }
+
+      // חילוץ תאריך תפוגה (פורמט DD/MM/YYYY או DD.MM.YYYY)
+      const dateMatch = text.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
+      if (dateMatch) {
+        let [_, d, m, y] = dateMatch;
+        if (y.length === 2) y = '20' + y;
+        d = d.padStart(2, '0');
+        m = m.padStart(2, '0');
+        const dateInput = document.getElementById('expiryDate');
+        dateInput.type = 'date';
+        dateInput.value = `${y}-${m}-${d}`;
+      }
+
+      // חילוץ קוד שובר (אחרי המילים קוד/שובר/מימוש)
+      const codeMatch = text.match(/(?:קוד|שובר|מימוש|code)[:\s-]*([A-Za-z0-9-]{4,20})/i);
+      if (codeMatch) {
+        document.getElementById('code').value = codeMatch[1];
+      }
+
+      alert('חילצנו את הפרטים שמצאנו! תוודא ששם החנות נכון ולחץ "שמור שובר".');
+    }
+
+    function addToCalendar(id) {
+      const v = vouchers.find(item => item.id === id);
+      if (!v) return;
+
+      const exp = new Date(v.expiryDate);
+      const reminder = new Date(exp);
+      reminder.setDate(reminder.getDate() - 7);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const targetDate = reminder > today ? reminder : exp;
+
+      const formatIcsDate = (d) => d.toISOString().replace(/[-:]/g, '').split('T')[0];
+      const dateStr = formatIcsDate(targetDate);
+
+      const icsContent = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Voucher Wallet//HE',
+        'BEGIN:VEVENT',
+        `SUMMARY:תזכורת שובר: ${v.storeName} (${v.amount} ש"ח)`,
+        `DESCRIPTION:אל תשכח לממש את השובר של ${v.storeName}! ${v.code ? 'קוד: ' + v.code : ''} | תאריך תפוגה: ${v.expiryDate}`,
+        `DTSTART;VALUE=DATE:${dateStr}`,
+        `DTEND;VALUE=DATE:${dateStr}`,
+        'BEGIN:VALARM',
+        'TRIGGER:-PT9H',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:תזכורת לממש שובר של ${v.storeName}`,
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `voucher-${v.id}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
 
     function render() {
@@ -170,6 +305,7 @@
             <div class="voucher-amount">${v.amount} ₪</div>
           </div>
           <div class="actions">
+            ${!v.isUsed ? `<button class="btn-small btn-cal" onclick="addToCalendar('${v.id}')">🔔 תזכורת ליומן</button>` : ''}
             <button class="btn-small btn-use" onclick="toggleUsed('${v.id}')">
               ${v.isUsed ? 'החזר לפעיל' : 'סמן כנוצל'}
             </button>
@@ -191,6 +327,7 @@
         isUsed: false
       });
       e.target.reset();
+      document.getElementById('smsText').value = '';
       document.getElementById('expiryDate').type = 'text';
       save();
     });
