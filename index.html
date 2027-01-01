@@ -76,7 +76,7 @@
       border-right: 4px solid var(--accent);
     }
     .voucher.used { opacity: 0.5; border-right-color: var(--muted); text-decoration: line-through; }
-        .voucher.soon { border-right-color: #f59e0b; }
+    .voucher.soon { border-right-color: #f59e0b; }
     .voucher.expired { border-right-color: var(--danger); }
     .badge {
       display: inline-block;
@@ -141,7 +141,7 @@
       const totalSaved = vouchers.filter(v => v.isUsed).reduce((sum, v) => sum + Number(v.amount), 0);
       document.getElementById('totalSaved').textContent = `${totalSaved} ₪`;
 
-            sorted.forEach(v => {
+      sorted.forEach(v => {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         const exp = new Date(v.expiryDate);
@@ -178,7 +178,7 @@
         `;
         list.appendChild(el);
       });
-
+    }
 
     document.getElementById('voucherForm').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -191,6 +191,7 @@
         isUsed: false
       });
       e.target.reset();
+      document.getElementById('expiryDate').type = 'text';
       save();
     });
 
