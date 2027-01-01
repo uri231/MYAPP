@@ -104,7 +104,7 @@
         <input type="text" id="storeName" placeholder="שם החנות / הרשת" required />
         <input type="number" id="amount" placeholder="סכום בש״ח" required />
         <label for="expiryDate">תאריך תפוגה</label>
-        <input type="date" id="expiryDate" class="notranslate" required />
+        <input type="text" id="expiryDate" placeholder="בחר תאריך תפוגה" onfocus="(this.type='date')" onblur="if(!this.value)this.type='text'" required />
         <input type="text" id="code" placeholder="קוד מימוש / מספר שובר (אופציונלי)" />
         <button type="submit" class="primary">שמור שובר</button>
       </form>
