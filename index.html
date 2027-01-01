@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voucher Wallet - ארנק שוברים</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+    .app { width: 100%; max-width: 480px; }
+    header {
+      background: linear-gradient(135deg, #10b981, #047857);
+      padding: 20px;
+      border-radius: 16px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    .saved-amount { font-size: 2rem; font-weight: bold; }
+    .card {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    form { display: grid; gap: 10px; }
+    input, button {
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      font-size: 1rem;
+    }
+    input { background: #334155; color: var(--text); }
+    input::placeholder { color: var(--muted); }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    .voucher {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-right: 4px solid var(--accent);
+    }
+    .voucher.used { opacity: 0.5; border-right-color: var(--muted); text-decoration: line-through; }
+    .voucher-info h3 { margin: 0 0 4px; font-size: 1.1rem; }
+    .voucher-meta { font-size: 0.85rem; color: var(--muted); }
+    .voucher-amount { font-size: 1.2rem; font-weight: bold; color: var(--accent); }
+    .actions { display: flex; flex-direction: column; gap: 6px; }
+    .btn-small {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn-use { background: #334155; color: #fff; }
+    .btn-del { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>ארנק שוברים והטבות 🎟️</h1>
+      <div>סה״כ כסף שנשמר ונוצל:</div>
+      <div class="saved-amount" id="totalSaved">0 ₪</div>
+    </header>
+
+    <div class="card">
+      <h3 style="margin-top:0">הוסף שובר חדש</h3>
+      <form id="voucherForm">
+        <input type="text" id="storeName" placeholder="שם החנות / הרשת" required />
+        <input type="number" id="amount" placeholder="סכום בש״ח" required />
+        <input type="date" id="expiryDate" required />
+        <input type="text" id="code" placeholder="קוד מימוש / מספר שובר (אופציונלי)" />
+        <button type="submit" class="primary">שמור שובר</button>
+      </form>
+    </div>
+
+    <div id="voucherList"></div>
+  </div>
+
+  <script>
+    let vouchers = JSON.parse(localStorage.getItem('vouchers')) || [];
+
+    function save() {
+      localStorage.setItem('vouchers', JSON.stringify(vouchers));
+      render();
+    }
+
+    function render() {
+      const list = document.getElementById('voucherList');
+      list.innerHTML = '';
+
+      // מיון לפי תאריך תפוגה הקרוב ביותר
+      const sorted = [...vouchers].sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
+      const totalSaved = vouchers.filter(v => v.isUsed).reduce((sum, v) => sum + Number(v.amount), 0);
+      document.getElementById('totalSaved').textContent = `${totalSaved} ₪`;
+
+      sorted.forEach(v => {
+        const el = document.createElement('div');
+        el.className = `card voucher ${v.isUsed ? 'used' : ''}`;
+        el.innerHTML = `
+          <div class="voucher-info">
+            <h3>${v.storeName}</h3>
+            <div class="voucher-meta">תוקף: ${v.expiryDate} ${v.code ? `| קוד: ${v.code}` : ''}</div>
+            <div class="voucher-amount">${v.amount} ₪</div>
+          </div>
+          <div class="actions">
+            <button class="btn-small btn-use" onclick="toggleUsed('${v.id}')">
+              ${v.isUsed ? 'החזר לפעיל' : 'סמן כנוצל'}
+            </button>
+            <button class="btn-small btn-del" onclick="removeVoucher('${v.id}')">מחק</button>
+          </div>
+        `;
+        list.appendChild(el);
+      });
+    }
+
+    document.getElementById('voucherForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      vouchers.push({
+        id: Date.now().toString(),
+        storeName: document.getElementById('storeName').value,
+        amount: document.getElementById('amount').value,
+        expiryDate: document.getElementById('expiryDate').value,
+        code: document.getElementById('code').value,
+        isUsed: false
+      });
+      e.target.reset();
+      save();
+    });
+
+    function toggleUsed(id) {
+      const v = vouchers.find(item => item.id === id);
+      if (v) v.isUsed = !v.isUsed;
+      save();
+    }
+
+    function removeVoucher(id) {
+      vouchers = vouchers.filter(item => item.id !== id);
+      save();
+    }
+
+    render();
+  </script>
+</body>
+</html>
