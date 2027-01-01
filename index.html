@@ -14,6 +14,9 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%2310b981'/%3E%3Ctext x='90' y='118' font-size='88' text-anchor='middle'%3E🎟️%3C/text%3E%3C/svg%3E" />
 
+  <!-- ספריית OCR חינמית לקריאת טקסט מתמונות ישירות בדפדפן -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
   <style>
     :root {
       --bg: #0f172a;
@@ -24,6 +27,7 @@
       --muted: #94a3b8;
       --danger: #ef4444;
       --blue: #3b82f6;
+      --purple: #8b5cf6;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
     body {
@@ -93,8 +97,22 @@
       background: #475569;
       color: #fff;
       font-size: 0.85rem;
-      padding: 8px;
+      padding: 10px;
       cursor: pointer;
+    }
+    button.ocr-btn {
+      background: var(--purple);
+      color: #fff;
+      font-weight: bold;
+      font-size: 0.95rem;
+      padding: 10px;
+      cursor: pointer;
+    }
+    .ocr-status {
+      font-size: 0.85rem;
+      color: #c4b5fd;
+      text-align: center;
+      display: none;
     }
     .sms-box {
       border: 1px dashed #475569;
@@ -156,7 +174,12 @@
       <h3 style="margin-top:0">הוסף שובר חדש</h3>
 
       <div class="sms-box">
-        <textarea id="smsText" placeholder="הדבק כאן הודעת SMS או מייל של שובר..."></textarea>
+        <!-- העלאת צילום מסך לסריקה -->
+        <input type="file" id="imageInput" accept="image/*" style="display:none" onchange="scanScreenshot(event)" />
+        <button type="button" class="ocr-btn" onclick="document.getElementById('imageInput').click()">📷 סרוק צילום מסך של שובר</button>
+        <div id="ocrStatus" class="ocr-status"></div>
+
+        <textarea id="smsText" placeholder="הדבק כאן הודעת SMS או מייל (או העלה צילום מסך למעלה)..."></textarea>
         <div class="sms-actions">
           <button type="button" class="paste-btn" onclick="pasteFromClipboard()">📋 הדבק טקסט מ-SMS</button>
           <button type="button" class="secondary" onclick="parseSms()">✨ חלץ פרטים</button>
@@ -184,6 +207,34 @@
       render();
     }
 
+    async function scanScreenshot(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById('ocrStatus');
+      statusEl.style.display = 'block';
+      statusEl.textContent = 'טוען סורק תמונות... (בפעם הראשונה לוקח כמה שניות)';
+
+      try {
+        const result = await Tesseract.recognize(file, 'heb+eng', {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              statusEl.textContent = `קורא את צילום המסך... ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+
+        const extractedText = result.data.text;
+        document.getElementById('smsText').value = extractedText;
+        statusEl.textContent = '✅ הסריקה הושלמה! מחלץ פרטים...';
+        parseSms(true);
+      } catch (err) {
+        statusEl.textContent = '❌ לא הצלחנו לקרוא את התמונה. נסה צילום ברור יותר.';
+      } finally {
+        event.target.value = '';
+      }
+    }
+
     async function pasteFromClipboard() {
       try {
         const text = await navigator.clipboard.readText();
@@ -194,17 +245,17 @@
       }
     }
 
-    function parseSms() {
+    function parseSms(fromOcr = false) {
       const text = document.getElementById('smsText').value;
       if (!text.trim()) return;
 
       // חילוץ סכום בש"ח
-      const amountMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:ש"ח|ש״ח|שח|₪)/i) || text.match(/₪\s*(\d+(?:\.\d+)?)/);
+      const amountMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:ש"ח|ש״ח|שח|₪|nis)/i) || text.match(/₪\s*(\d+(?:\.\d+)?)/);
       if (amountMatch) {
         document.getElementById('amount').value = amountMatch[1];
       }
 
-      // חילוץ תאריך תפוגה (פורמט DD/MM/YYYY או DD.MM.YYYY)
+      // חילוץ תאריך תפוגה (פורמט DD/MM/YYYY או DD.MM.YYYY או DD-MM-YYYY)
       const dateMatch = text.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
       if (dateMatch) {
         let [_, d, m, y] = dateMatch;
@@ -217,12 +268,14 @@
       }
 
       // חילוץ קוד שובר (אחרי המילים קוד/שובר/מימוש)
-      const codeMatch = text.match(/(?:קוד|שובר|מימוש|code)[:\s-]*([A-Za-z0-9-]{4,20})/i);
+      const codeMatch = text.match(/(?:קוד|שובר|מימוש|code|pin)[:\s-]*([A-Za-z0-9-]{4,20})/i);
       if (codeMatch) {
         document.getElementById('code').value = codeMatch[1];
       }
 
-      alert('חילצנו את הפרטים שמצאנו! תוודא ששם החנות נכון ולחץ "שמור שובר".');
+      if (!fromOcr) {
+        alert('חילצנו את הפרטים שמצאנו! תוודא ששם החנות נכון ולחץ "שמור שובר".');
+      }
     }
 
     function addToCalendar(id) {
@@ -328,6 +381,7 @@
       });
       e.target.reset();
       document.getElementById('smsText').value = '';
+      document.getElementById('ocrStatus').style.display = 'none';
       document.getElementById('expiryDate').type = 'text';
       save();
     });
