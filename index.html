@@ -76,6 +76,18 @@
       border-right: 4px solid var(--accent);
     }
     .voucher.used { opacity: 0.5; border-right-color: var(--muted); text-decoration: line-through; }
+        .voucher.soon { border-right-color: #f59e0b; }
+    .voucher.expired { border-right-color: var(--danger); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: bold;
+      margin-top: 4px;
+    }
+    .badge-soon { background: #f59e0b; color: #000; }
+    .badge-expired { background: var(--danger); color: #fff; }
     .voucher-info h3 { margin: 0 0 4px; font-size: 1.1rem; }
     .voucher-meta { font-size: 0.85rem; color: var(--muted); }
     .voucher-amount { font-size: 1.2rem; font-weight: bold; color: var(--accent); }
@@ -129,13 +141,32 @@
       const totalSaved = vouchers.filter(v => v.isUsed).reduce((sum, v) => sum + Number(v.amount), 0);
       document.getElementById('totalSaved').textContent = `${totalSaved} ₪`;
 
-      sorted.forEach(v => {
+            sorted.forEach(v => {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const exp = new Date(v.expiryDate);
+        exp.setHours(0, 0, 0, 0);
+        const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+
+        let statusClass = '';
+        let badgeHtml = '';
+        if (!v.isUsed) {
+          if (diffDays < 0) {
+            statusClass = 'expired';
+            badgeHtml = `<div class="badge badge-expired">פג תוקף!</div>`;
+          } else if (diffDays <= 14) {
+            statusClass = 'soon';
+            badgeHtml = `<div class="badge badge-soon">${diffDays === 0 ? 'פג היום!' : `נותרו ${diffDays} ימים`}</div>`;
+          }
+        }
+
         const el = document.createElement('div');
-        el.className = `card voucher ${v.isUsed ? 'used' : ''}`;
+        el.className = `card voucher ${v.isUsed ? 'used' : statusClass}`;
         el.innerHTML = `
           <div class="voucher-info">
             <h3>${v.storeName}</h3>
             <div class="voucher-meta">תוקף: ${v.expiryDate} ${v.code ? `| קוד: ${v.code}` : ''}</div>
+            ${badgeHtml}
             <div class="voucher-amount">${v.amount} ₪</div>
           </div>
           <div class="actions">
@@ -147,7 +178,7 @@
         `;
         list.appendChild(el);
       });
-    }
+
 
     document.getElementById('voucherForm').addEventListener('submit', (e) => {
       e.preventDefault();
