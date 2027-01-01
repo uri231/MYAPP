@@ -249,14 +249,31 @@
       const text = document.getElementById('smsText').value;
       if (!text.trim()) return;
 
-      // חילוץ סכום בש"ח
-      const amountMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:ש"ח|ש״ח|שח|₪|nis)/i) || text.match(/₪\s*(\d+(?:\.\d+)?)/);
+      // 1. ניסיון לזהות שם חנות / רשת מוכרת
+      const knownStores = [
+        'שופרסל', 'תו הזהב', 'פוקס', 'FOX', 'קסטרו', 'גולף', 'רנואר',
+        'זארה', 'BUYME', 'ביימי', 'גוד פארם', 'סופר-פארם', 'סופר פארם',
+        'ויקטורי', 'רמי לוי', 'יוחננוף', 'איקאה', 'IKEA', 'KSP', 'באג',
+        'אמריקן איגל', 'דלתא', 'הום סנטר', 'אייס', 'ACE', 'מגה ספורט'
+      ];
+      for (const store of knownStores) {
+        if (text.toLowerCase().includes(store.toLowerCase())) {
+          document.getElementById('storeName').value = store;
+          break;
+        }
+      }
+
+      // 2. חילוץ סכום בש"ח (מגוון פורמטים)
+      const amountMatch =
+        text.match(/(\d{2,5}(?:\.\d+)?)\s*(?:ש"ח|ש״ח|שח|₪|nis)/i) ||
+        text.match(/₪\s*(\d{2,5}(?:\.\d+)?)/) ||
+        text.match(/(?:סכום|בשווי|ע"ס|ע״ס|יתרה)[:\s]*(\d{2,5}(?:\.\d+)?)/i);
       if (amountMatch) {
         document.getElementById('amount').value = amountMatch[1];
       }
 
-      // חילוץ תאריך תפוגה (פורמט DD/MM/YYYY או DD.MM.YYYY או DD-MM-YYYY)
-      const dateMatch = text.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
+      // 3. חילוץ תאריך תפוגה (פורמט DD/MM/YYYY, DD.MM.YYYY, DD-MM-YYYY)
+      const dateMatch = text.match(/(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{2,4})/);
       if (dateMatch) {
         let [_, d, m, y] = dateMatch;
         if (y.length === 2) y = '20' + y;
@@ -267,14 +284,16 @@
         dateInput.value = `${y}-${m}-${d}`;
       }
 
-      // חילוץ קוד שובר (אחרי המילים קוד/שובר/מימוש)
-      const codeMatch = text.match(/(?:קוד|שובר|מימוש|code|pin)[:\s-]*([A-Za-z0-9-]{4,20})/i);
-      if (codeMatch) {
+      // 4. חילוץ קוד שובר — רק אם הוא מכיל לפחות ספרה אחת (כדי לא לתפוס מילים כמו Match)
+      const codeMatch = text.match(/(?:קוד|שובר|מימוש|code|pin|ברקוד)[:\s-]*([A-Za-z0-9-]*\d[A-Za-z0-9-]*)/i);
+      if (codeMatch && codeMatch[1].length >= 4 && codeMatch[1].length <= 24) {
         document.getElementById('code').value = codeMatch[1];
+      } else {
+        document.getElementById('code').value = '';
       }
 
       if (!fromOcr) {
-        alert('חילצנו את הפרטים שמצאנו! תוודא ששם החנות נכון ולחץ "שמור שובר".');
+        alert('סיימנו לנסות לחלץ פרטים! תבדוק שהכל נכון ותלחץ "שמור שובר".');
       }
     }
 
