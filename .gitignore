@@ -1,0 +1,10 @@
+# קבצי הגדרות ומפתחות API סודיים (אסור להעלות ל-GitHub!)
+.env
+Config.plist
+*.key
+
+# קבצי מערכת וקבצים זמניים
+.DS_Store
+node_modules/
+build/
+dist/
